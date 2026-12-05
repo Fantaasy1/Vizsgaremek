@@ -1,0 +1,202 @@
+<div class="page-wrapper">
+  <!-- Fejléc (Navbar) -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <!-- Bal oldal: Logó + Alkalmazás neve -->
+      <a routerLink="/auctions" (click)="resetFilters()" class="brand">
+        <div class="brand-logo">TL</div>
+        <div class="brand-text">
+          <span class="brand-title">Termelői <span>Licit</span></span>
+          <span class="brand-sub">Kistermelői aukciók</span>
+        </div>
+      </a>
+
+      <!-- Közép: Keresőmező -->
+      <div class="search-box">
+        <input
+          type="search"
+          [(ngModel)]="searchQuery"
+          placeholder="Keresés termékre vagy termelőre..."
+        />
+      </div>
+
+      <!-- Jobb oldal: Vendég nézet -->
+      @if (!isAuthenticated) {
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" (click)="loginAs('buyer')">
+            Bejelentkezés (Vevő)
+          </button>
+          <button type="button" class="btn btn-primary" (click)="loginAs('producer')">
+            Regisztráció (Termelő)
+          </button>
+        </div>
+      } @else {
+        <!-- Jobb oldal: Bejelentkezett nézet -->
+        <div class="nav-actions">
+          @if (userRole === 'producer') {
+            <button type="button" class="btn btn-accent" (click)="onNewAuction()">
+              + Új aukció
+            </button>
+          }
+
+          <a href="#/my-bids" (click)="$event.preventDefault()" class="nav-link">
+            Saját licitjeim
+          </a>
+
+          <div class="profile-group">
+            <span class="avatar" title="Profil">{{ userInitials }}</span>
+            <button type="button" class="btn-logout" (click)="logout()">
+              Kilépés
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </header>
+
+  <!-- Hero / Kiemelt Sáv (250px magas) -->
+  <section class="hero-banner">
+    <div class="container hero-inner">
+      <h1>Friss, prémium kistermelői áruk közvetlenül a forrástól</h1>
+      <button
+        type="button"
+        class="btn btn-accent hero-btn"
+        [class.active-filter]="expiringSoonOnly"
+        (click)="toggleExpiringSoon()"
+      >
+        ⏱ Hamarosan lejáró aukciók
+      </button>
+    </div>
+  </section>
+
+  <!-- Fő tartalom -->
+  <main class="container main-content">
+    <!-- Szűrő Sáv -->
+    <div class="filter-bar">
+      <!-- Kategória választó (Pill gombok) -->
+      <div class="category-pills">
+        @for (category of categories; track category) {
+          <button
+            type="button"
+            class="pill-btn"
+            [class.active]="selectedCategory === category"
+            (click)="selectCategory(category)"
+          >
+            {{ category }}
+          </button>
+        }
+      </div>
+
+      <div class="filter-right">
+        <!-- Státusz szűrő -->
+        <div class="status-tabs">
+          <button
+            type="button"
+            [class.active]="selectedStatus === 'active'"
+            (click)="selectStatus('active')"
+          >
+            Aktív licitek
+          </button>
+          <span class="sep">|</span>
+          <button
+            type="button"
+            [class.active]="selectedStatus === 'upcoming'"
+            (click)="selectStatus('upcoming')"
+          >
+            Hamarosan indul
+          </button>
+          <span class="sep">|</span>
+          <button
+            type="button"
+            [class.active]="selectedStatus === 'closed'"
+            (click)="selectStatus('closed')"
+          >
+            Lezárt
+          </button>
+        </div>
+
+        <!-- Rendezés (Dropdown) -->
+        <div class="sort-box">
+          <label for="sortSelect">Rendezés:</label>
+          <select id="sortSelect" [(ngModel)]="sortBy">
+            <option value="ending_soon">Hamarosan lejár</option>
+            <option value="lowest_price">Legalacsonyabb ár</option>
+            <option value="most_bids">Legtöbb licit</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aukciós Kártya Rács (3 oszlop asztalin, 1 mobilon) -->
+    @if (filteredAuctions.length > 0) {
+      <div class="auction-grid">
+        @for (auction of filteredAuctions; track auction.id) {
+          <article class="auction-card">
+            <!-- 1. Termék képe (16:9 arány + státusz jelvény) -->
+            <div class="card-image-wrap">
+              <img [src]="auction.imageUrl" [alt]="auction.title" />
+
+              @if (auction.status === 'active') {
+                <span class="badge badge-live">ÉLŐ</span>
+              } @else if (auction.status === 'upcoming') {
+                <span class="badge badge-upcoming">Hamarosan</span>
+              } @else {
+                <span class="badge badge-closed">Lezárt</span>
+              }
+            </div>
+
+            <!-- Kártya tartalom -->
+            <div class="card-body">
+              <div class="card-top">
+                <!-- 2. Kategória címke + Termelő neve -->
+                <div class="card-meta">
+                  <span class="category-label">{{ auction.category }}</span>
+                  <span class="producer-name">{{ auction.producer }}</span>
+                </div>
+
+                <!-- 3. Termék megnevezése (H3) -->
+                <h3 class="product-title">{{ auction.title }}</h3>
+              </div>
+
+              <div class="card-bottom">
+                <!-- 4. Ár blokk (2 oszlopban) -->
+                <div class="price-row">
+                  <div class="price-col">
+                    <span class="small-label">Jelenlegi licit:</span>
+                    <strong class="current-price">{{ formatPrice(auction.currentPrice) }}</strong>
+                  </div>
+                  <div class="bids-col">
+                    <span class="small-label">Licitek száma:</span>
+                    <span class="bid-count">{{ auction.bidCount }} db</span>
+                  </div>
+                </div>
+
+                <!-- 5. Időzítő sáv -->
+                <div class="timer-bar">
+                  <span>⏳</span>
+                  <span>{{ auction.countdownText }}</span>
+                </div>
+
+                <!-- 6. Műveleti gomb -->
+                <button
+                  type="button"
+                  class="btn btn-primary btn-full"
+                  (click)="onAuctionAction(auction)"
+                >
+                  Licitálok / Részletek
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="empty-state">
+        <p>Nincs a kiválasztott szűrőknek megfelelő aukció.</p>
+        <button type="button" class="btn btn-primary" (click)="resetFilters()">
+          Szűrők visszaállítása
+        </button>
+      </div>
+    }
+  </main>
+</div>
