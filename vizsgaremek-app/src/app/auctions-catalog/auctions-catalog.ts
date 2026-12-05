@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,39 +12,42 @@ export interface AuctionItem {
   status: 'active' | 'upcoming' | 'closed';
   currentPrice: number;
   bidCount: number;
-  hoursLeft: number;
-  countdownText: string;
+  targetTime: number;
 }
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 @Component({
   selector: 'app-auctions-catalog',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
- templateUrl: './auctions-catalog.html',
-styleUrl: './auctions-catalog.css',
+  templateUrl: './auctions-catalog.html',
+  styleUrl: './auctions-catalog.css',
 })
 export class AuctionsCatalogComponent {
-  // Bejelentkezési állapot (teszteléshez a fejléc gombjaival váltható)
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly now = signal(Date.now());
+
   isAuthenticated = false;
   userRole: 'buyer' | 'producer' = 'producer';
   userInitials = 'KG';
 
-  // Szűrők és keresés
-  searchQuery = '';
-  categories: string[] = [
+  readonly searchQuery = signal('');
+  readonly categories: string[] = [
     'Összes',
     'Húskészítmények (Mangalica)',
     'Tejtermékek',
     'Méz & Lekvár',
     'Zöldség/Gyümölcs',
   ];
-  selectedCategory = 'Összes';
-  selectedStatus: 'active' | 'upcoming' | 'closed' = 'active';
-  sortBy: 'ending_soon' | 'lowest_price' | 'most_bids' = 'ending_soon';
-  expiringSoonOnly = false;
+  readonly selectedCategory = signal('Összes');
+  readonly selectedStatus = signal<'active' | 'upcoming' | 'closed'>('active');
+  readonly sortBy = signal<'ending_soon' | 'lowest_price' | 'most_bids'>('ending_soon');
+  readonly expiringSoonOnly = signal(false);
 
-  // Minta aukciók
-  auctions: AuctionItem[] = [
+  readonly auctions = signal<AuctionItem[]>([
     {
       id: 1,
       title: 'Fél mangalica húscsomag (kb. 35-40 kg) – Novemberi vágás',
@@ -54,8 +57,7 @@ export class AuctionsCatalogComponent {
       status: 'active',
       currentPrice: 85000,
       bidCount: 12,
-      hoursLeft: 62,
-      countdownText: '02 nap 14 óra 22 perc',
+      targetTime: Date.now() + 10 * 60 * 1000,
     },
     {
       id: 2,
@@ -66,8 +68,7 @@ export class AuctionsCatalogComponent {
       status: 'active',
       currentPrice: 24500,
       bidCount: 8,
-      hoursLeft: 7,
-      countdownText: '00 nap 06 óra 41 perc',
+      targetTime: Date.now() + 6 * HOUR_MS + 41 * 60 * 1000,
     },
     {
       id: 3,
@@ -78,8 +79,7 @@ export class AuctionsCatalogComponent {
       status: 'active',
       currentPrice: 19800,
       bidCount: 15,
-      hoursLeft: 33,
-      countdownText: '01 nap 09 óra 12 perc',
+      targetTime: Date.now() + 1 * DAY_MS + 9 * HOUR_MS + 12 * 60 * 1000,
     },
     {
       id: 4,
@@ -90,8 +90,7 @@ export class AuctionsCatalogComponent {
       status: 'active',
       currentPrice: 11200,
       bidCount: 6,
-      hoursLeft: 18,
-      countdownText: '00 nap 18 óra 05 perc',
+      targetTime: Date.now() + 18 * HOUR_MS + 5 * 60 * 1000,
     },
     {
       id: 5,
@@ -102,8 +101,7 @@ export class AuctionsCatalogComponent {
       status: 'upcoming',
       currentPrice: 36000,
       bidCount: 0,
-      hoursLeft: 76,
-      countdownText: 'Indul: 00 nap 04 óra 15 perc',
+      targetTime: Date.now() + 4 * HOUR_MS + 15 * 60 * 1000,
     },
     {
       id: 6,
@@ -114,30 +112,80 @@ export class AuctionsCatalogComponent {
       status: 'closed',
       currentPrice: 15400,
       bidCount: 19,
-      hoursLeft: 0,
-      countdownText: 'Aukció lezárult',
+      targetTime: Date.now() - 2 * HOUR_MS,
     },
-  ];
+  ]);
 
-  get filteredAuctions(): AuctionItem[] {
-    const query = this.searchQuery.trim().toLowerCase();
+  readonly filteredAuctions = computed(() => {
+    const currentNow = this.now();
+    const query = this.searchQuery().trim().toLowerCase();
+    const category = this.selectedCategory();
+    const status = this.selectedStatus();
+    const sort = this.sortBy();
+    const expiringOnly = this.expiringSoonOnly();
 
-    const filtered = this.auctions.filter((item) => {
-      if (item.status !== this.selectedStatus) return false;
-      if (this.selectedCategory !== 'Összes' && item.category !== this.selectedCategory) return false;
-      if (this.expiringSoonOnly && item.hoursLeft > 24) return false;
+    const getRemaining = (item: AuctionItem) => Math.max(0, item.targetTime - currentNow);
+
+    const filtered = this.auctions().filter((item) => {
+      if (item.status !== status) return false;
+      if (category !== 'Összes' && item.category !== category) return false;
+      if (expiringOnly && getRemaining(item) > 24 * HOUR_MS) return false;
       if (query && !`${item.title} ${item.producer} ${item.category}`.toLowerCase().includes(query)) {
         return false;
       }
       return true;
     });
 
-    return filtered.sort((a, b) => {
-      if (this.sortBy === 'ending_soon') return a.hoursLeft - b.hoursLeft;
-      if (this.sortBy === 'lowest_price') return a.currentPrice - b.currentPrice;
-      if (this.sortBy === 'most_bids') return b.bidCount - a.bidCount;
+    return [...filtered].sort((a, b) => {
+      if (sort === 'ending_soon') return getRemaining(a) - getRemaining(b);
+      if (sort === 'lowest_price') return a.currentPrice - b.currentPrice;
+      if (sort === 'most_bids') return b.bidCount - a.bidCount;
       return 0;
     });
+  });
+
+  constructor() {
+    const intervalId = window.setInterval(() => {
+      this.now.set(Date.now());
+    }, 1000);
+
+    this.destroyRef.onDestroy(() => window.clearInterval(intervalId));
+  }
+
+  getRemainingMs(auction: AuctionItem): number {
+    return Math.max(0, auction.targetTime - this.now());
+  }
+
+  getCountdownText(auction: AuctionItem): string {
+    if (auction.status === 'closed') {
+      return 'Aukció lezárult';
+    }
+
+    const diffMs = this.getRemainingMs(auction);
+
+    if (diffMs <= 0) {
+      return auction.status === 'upcoming' ? 'Hamarosan indul' : 'Aukció lezárult';
+    }
+
+    const totalSeconds = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    const dd = String(days).padStart(2, '0');
+    const hh = String(hours).padStart(2, '0');
+    const mm = String(minutes).padStart(2, '0');
+    const ss = String(seconds).padStart(2, '0');
+
+    const timePart = `${dd} nap ${hh} óra ${mm} perc ${ss} mp`;
+    return auction.status === 'upcoming' ? `Indul: ${timePart}` : timePart;
+  }
+
+  isUrgent(auction: AuctionItem): boolean {
+    if (auction.status !== 'active') return false;
+    const diffMs = this.getRemainingMs(auction);
+    return diffMs > 0 && diffMs <= HOUR_MS;
   }
 
   loginAs(role: 'buyer' | 'producer'): void {
@@ -151,27 +199,28 @@ export class AuctionsCatalogComponent {
   }
 
   selectCategory(category: string): void {
-    this.selectedCategory = category;
+    this.selectedCategory.set(category);
   }
 
   selectStatus(status: 'active' | 'upcoming' | 'closed'): void {
-    this.selectedStatus = status;
+    this.selectedStatus.set(status);
   }
 
   toggleExpiringSoon(): void {
-    this.expiringSoonOnly = !this.expiringSoonOnly;
-    if (this.expiringSoonOnly) {
-      this.selectedStatus = 'active';
-      this.sortBy = 'ending_soon';
+    const next = !this.expiringSoonOnly();
+    this.expiringSoonOnly.set(next);
+    if (next) {
+      this.selectedStatus.set('active');
+      this.sortBy.set('ending_soon');
     }
   }
 
   resetFilters(): void {
-    this.searchQuery = '';
-    this.selectedCategory = 'Összes';
-    this.selectedStatus = 'active';
-    this.sortBy = 'ending_soon';
-    this.expiringSoonOnly = false;
+    this.searchQuery.set('');
+    this.selectedCategory.set('Összes');
+    this.selectedStatus.set('active');
+    this.sortBy.set('ending_soon');
+    this.expiringSoonOnly.set(false);
   }
 
   formatPrice(price: number): string {

@@ -15,7 +15,8 @@
       <div class="search-box">
         <input
           type="search"
-          [(ngModel)]="searchQuery"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
           placeholder="Keresés termékre vagy termelőre..."
         />
       </div>
@@ -61,7 +62,7 @@
       <button
         type="button"
         class="btn btn-accent hero-btn"
-        [class.active-filter]="expiringSoonOnly"
+        [class.active-filter]="expiringSoonOnly()"
         (click)="toggleExpiringSoon()"
       >
         ⏱ Hamarosan lejáró aukciók
@@ -79,7 +80,7 @@
           <button
             type="button"
             class="pill-btn"
-            [class.active]="selectedCategory === category"
+            [class.active]="selectedCategory() === category"
             (click)="selectCategory(category)"
           >
             {{ category }}
@@ -92,7 +93,7 @@
         <div class="status-tabs">
           <button
             type="button"
-            [class.active]="selectedStatus === 'active'"
+            [class.active]="selectedStatus() === 'active'"
             (click)="selectStatus('active')"
           >
             Aktív licitek
@@ -100,7 +101,7 @@
           <span class="sep">|</span>
           <button
             type="button"
-            [class.active]="selectedStatus === 'upcoming'"
+            [class.active]="selectedStatus() === 'upcoming'"
             (click)="selectStatus('upcoming')"
           >
             Hamarosan indul
@@ -108,7 +109,7 @@
           <span class="sep">|</span>
           <button
             type="button"
-            [class.active]="selectedStatus === 'closed'"
+            [class.active]="selectedStatus() === 'closed'"
             (click)="selectStatus('closed')"
           >
             Lezárt
@@ -118,7 +119,11 @@
         <!-- Rendezés (Dropdown) -->
         <div class="sort-box">
           <label for="sortSelect">Rendezés:</label>
-          <select id="sortSelect" [(ngModel)]="sortBy">
+          <select
+            id="sortSelect"
+            [ngModel]="sortBy()"
+            (ngModelChange)="sortBy.set($event)"
+          >
             <option value="ending_soon">Hamarosan lejár</option>
             <option value="lowest_price">Legalacsonyabb ár</option>
             <option value="most_bids">Legtöbb licit</option>
@@ -128,9 +133,9 @@
     </div>
 
     <!-- Aukciós Kártya Rács (3 oszlop asztalin, 1 mobilon) -->
-    @if (filteredAuctions.length > 0) {
+    @if (filteredAuctions().length > 0) {
       <div class="auction-grid">
-        @for (auction of filteredAuctions; track auction.id) {
+        @for (auction of filteredAuctions(); track auction.id) {
           <article class="auction-card">
             <!-- 1. Termék képe (16:9 arány + státusz jelvény) -->
             <div class="card-image-wrap">
@@ -172,9 +177,9 @@
                 </div>
 
                 <!-- 5. Időzítő sáv -->
-                <div class="timer-bar">
+                <div class="timer-bar" [class.timer-urgent]="isUrgent(auction)">
                   <span>⏳</span>
-                  <span>{{ auction.countdownText }}</span>
+                  <span>{{ getCountdownText(auction) }}</span>
                 </div>
 
                 <!-- 6. Műveleti gomb -->
