@@ -6,7 +6,7 @@
       <a routerLink="/auctions" (click)="resetFilters()" class="brand">
         <div class="brand-logo">TL</div>
         <div class="brand-text">
-          <span class="brand-title">Termelői <span>Licit</span></span>
+          <span class="brand-title"><span>Licit</span></span>
           <span class="brand-sub">Kistermelői aukciók</span>
         </div>
       </a>
@@ -25,10 +25,10 @@
       @if (!isAuthenticated) {
         <div class="nav-actions">
           <button type="button" class="btn btn-ghost" (click)="loginAs('buyer')">
-            Bejelentkezés (Vevő)
+            Bejelentkezés 
           </button>
           <button type="button" class="btn btn-primary" (click)="loginAs('producer')">
-            Regisztráció (Termelő)
+            Regisztráció 
           </button>
         </div>
       } @else {
