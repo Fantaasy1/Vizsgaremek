@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../services/auth.service';
 
 export interface AuctionItem {
   id: number;
@@ -27,12 +28,19 @@ const DAY_MS = 24 * HOUR_MS;
 })
 export class AuctionsCatalogComponent {
   private readonly destroyRef = inject(DestroyRef);
+  readonly authService = inject(AuthService);
 
   readonly now = signal(Date.now());
 
-  isAuthenticated = false;
-  userRole: 'buyer' | 'producer' = 'producer';
-  userInitials = 'KG';
+  // Felugró ablak (modal) állapota a Bejelentkezés / Regisztráció gombokhoz
+  readonly authModalMode = signal<'login' | 'register' | null>(null);
+  readonly authLoading = signal(false);
+  readonly authError = signal('');
+
+  authFullName = '';
+  authEmail = '';
+  authPassword = '';
+  authRole: 'buyer' | 'producer' = 'buyer';
 
   readonly searchQuery = signal('');
   readonly categories: string[] = [
@@ -188,14 +196,59 @@ export class AuctionsCatalogComponent {
     return diffMs > 0 && diffMs <= HOUR_MS;
   }
 
-  loginAs(role: 'buyer' | 'producer'): void {
-    this.isAuthenticated = true;
-    this.userRole = role;
-    this.userInitials = role === 'producer' ? 'KG' : 'NE';
+  openAuthModal(mode: 'login' | 'register'): void {
+    this.authModalMode.set(mode);
+    this.authError.set('');
+  }
+
+  closeAuthModal(): void {
+    this.authModalMode.set(null);
+    this.authError.set('');
+    this.authLoading.set(false);
+  }
+
+  submitAuth(): void {
+    const mode = this.authModalMode();
+    if (!mode) return;
+
+    this.authError.set('');
+    this.authLoading.set(true);
+
+    if (mode === 'login') {
+      this.authService.login({
+        email: this.authEmail,
+        password: this.authPassword,
+      }).subscribe({
+        next: () => {
+          this.authPassword = '';
+          this.closeAuthModal();
+        },
+        error: (err) => {
+          this.authLoading.set(false);
+          this.authError.set(err.error?.message || 'Hibás e-mail cím vagy jelszó.');
+        },
+      });
+    } else {
+      this.authService.register({
+        fullName: this.authFullName,
+        email: this.authEmail,
+        password: this.authPassword,
+        role: this.authRole,
+      }).subscribe({
+        next: () => {
+          this.authPassword = '';
+          this.closeAuthModal();
+        },
+        error: (err) => {
+          this.authLoading.set(false);
+          this.authError.set(err.error?.message || 'Sikertelen regisztráció.');
+        },
+      });
+    }
   }
 
   logout(): void {
-    this.isAuthenticated = false;
+    this.authService.logout();
   }
 
   selectCategory(category: string): void {

@@ -21,20 +21,10 @@
         />
       </div>
 
-      <!-- Jobb oldal: Vendég nézet -->
-      @if (!isAuthenticated) {
+      <!-- Jobb oldal: Bejelentkezett vagy Vendég nézet -->
+      @if (authService.currentUser(); as user) {
         <div class="nav-actions">
-          <button type="button" class="btn btn-ghost" (click)="loginAs('buyer')">
-            Bejelentkezés 
-          </button>
-          <button type="button" class="btn btn-primary" (click)="loginAs('producer')">
-            Regisztráció 
-          </button>
-        </div>
-      } @else {
-        <!-- Jobb oldal: Bejelentkezett nézet -->
-        <div class="nav-actions">
-          @if (userRole === 'producer') {
+          @if (user.role === 'producer') {
             <button type="button" class="btn btn-accent" (click)="onNewAuction()">
               + Új aukció
             </button>
@@ -45,11 +35,22 @@
           </a>
 
           <div class="profile-group">
-            <span class="avatar" title="Profil">{{ userInitials }}</span>
+            <span class="avatar" [title]="user.fullName + ' (' + user.role + ')'">
+              {{ user.initials }}
+            </span>
             <button type="button" class="btn-logout" (click)="logout()">
               Kilépés
             </button>
           </div>
+        </div>
+      } @else {
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" (click)="openAuthModal('login')">
+            Bejelentkezés
+          </button>
+          <button type="button" class="btn btn-primary" (click)="openAuthModal('register')">
+            Regisztráció
+          </button>
         </div>
       }
     </div>
@@ -204,4 +205,91 @@
       </div>
     }
   </main>
+
+  <!-- Bejelentkezés / Regisztráció felugró ablak (Modal) -->
+  @if (authModalMode(); as mode) {
+    <div class="auth-modal-backdrop" (click)="closeAuthModal()">
+      <div class="auth-modal-card" (click)="$event.stopPropagation()">
+        <div class="auth-modal-header">
+          <h2>{{ mode === 'login' ? 'Bejelentkezés' : 'Regisztráció' }}</h2>
+          <button type="button" class="auth-modal-close" (click)="closeAuthModal()">✕</button>
+        </div>
+
+        <div class="auth-modal-tabs">
+          <button
+            type="button"
+            [class.active]="mode === 'login'"
+            (click)="openAuthModal('login')"
+          >
+            Bejelentkezés
+          </button>
+          <button
+            type="button"
+            [class.active]="mode === 'register'"
+            (click)="openAuthModal('register')"
+          >
+            Regisztráció
+          </button>
+        </div>
+
+        @if (authError()) {
+          <div class="auth-error-box">{{ authError() }}</div>
+        }
+
+        <form (ngSubmit)="submitAuth()">
+          @if (mode === 'register') {
+            <div class="auth-form-group">
+              <label for="authFullName">Teljes név</label>
+              <input
+                id="authFullName"
+                name="authFullName"
+                type="text"
+                [(ngModel)]="authFullName"
+                placeholder="Pl. Kovács János"
+                required
+              />
+            </div>
+          }
+
+          <div class="auth-form-group">
+            <label for="authEmail">E-mail cím</label>
+            <input
+              id="authEmail"
+              name="authEmail"
+              type="email"
+              [(ngModel)]="authEmail"
+              placeholder="nev@pelda.hu"
+              required
+            />
+          </div>
+
+          <div class="auth-form-group">
+            <label for="authPassword">Jelszó</label>
+            <input
+              id="authPassword"
+              name="authPassword"
+              type="password"
+              [(ngModel)]="authPassword"
+              placeholder="Legalább 6 karakter"
+              required
+            />
+          </div>
+
+          @if (mode === 'register') {
+            <div class="auth-form-group">
+              <label for="authRole">Fiók típusa</label>
+              <select id="authRole" name="authRole" [(ngModel)]="authRole">
+                <option value="buyer">Vevő (licitálás aukciókra)</option>
+                <option value="producer">Termelő (termékek meghirdetése)</option>
+              </select>
+            </div>
+          }
+
+          <button type="submit" class="btn btn-primary btn-full" [disabled]="authLoading()">
+            {{ authLoading() ? 'Folyamatban...' : (mode === 'login' ? 'Belépés' : 'Fiók létrehozása') }}
+          </button>
+        </form>
+      </div>
+    </div>
+  }
 </div>

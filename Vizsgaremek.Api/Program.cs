@@ -1,13 +1,21 @@
+using Microsoft.EntityFrameworkCore;
+using Vizsgaremek.Api.Data;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Controllerek hozzáadása
+//  Controllerek hozzáadása
 builder.Services.AddControllers();
 
-// 2. Swagger dokumentáció és tesztfelület
+//  Swagger dokumentáció és tesztfelület
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// 3. CORS beállítása az Angular (localhost:4200) számára
+//  MySQL adatbázis-kapcsolat regisztrálása
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+
+//  CORS beállítása az Angular (localhost:4200) számára
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAngular", policy =>
@@ -15,7 +23,7 @@ builder.Services.AddCors(options =>
         policy.WithOrigins("http://localhost:4200")
               .AllowAnyHeader()
               .AllowAnyMethod()
-              .AllowCredentials(); // SignalR-hez később kötelező lesz!
+              .AllowCredentials();
     });
 });
 
@@ -29,7 +37,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-// 4. CORS aktiválása (fontos a sorrend: az Authorization előtt legyen!)
+//  CORS aktiválása
 app.UseCors("AllowAngular");
 
 app.UseAuthorization();
