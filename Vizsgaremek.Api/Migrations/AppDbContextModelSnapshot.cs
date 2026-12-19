@@ -68,7 +68,7 @@ namespace Vizsgaremek.Api.Migrations
 
                     b.HasIndex("ProducerId");
 
-                    b.ToTable("Auctions");
+                    b.ToTable("Auctions", (string)null);
                 });
 
             modelBuilder.Entity("Vizsgaremek.Api.Models.Bid", b =>
@@ -97,7 +97,7 @@ namespace Vizsgaremek.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Bids");
+                    b.ToTable("Bids", (string)null);
                 });
 
             modelBuilder.Entity("Vizsgaremek.Api.Models.User", b =>
@@ -132,7 +132,7 @@ namespace Vizsgaremek.Api.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Vizsgaremek.Api.Models.Auction", b =>

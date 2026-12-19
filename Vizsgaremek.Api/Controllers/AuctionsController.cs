@@ -1,60 +1,68 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Vizsgaremek.Api.Data;
 using Vizsgaremek.Api.Models;
 
 namespace Vizsgaremek.Api.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")] // Ez adja az /api/auctions útvonalat
+    [Route("api/[controller]")] // /api/auctions
     public class AuctionsController : ControllerBase
     {
-        // Ideiglenes memória-lista (a következő lépésben cseréljük MySQL DbContext-re)
-        private static readonly List<AuctionDto> _mockAuctions = new()
-        {
-            new AuctionDto
-            {
-                Id = 1,
-                Title = "Fél mangalica húscsomag (kb. 35-40 kg)",
-                Description = "Szabadtartású szőke mangalica, novemberi vágás.",
-                Category = "Húskészítmények",
-                SellerName = "Kovács Gazdaság (Pécs)",
-                StartingPrice = 60000,
-                CurrentPrice = 85000,
-                MinBidIncrement = 2000,
-                BidCount = 12,
-                EndTime = DateTime.UtcNow.AddDays(2),
-                ImageUrl = "https://placehold.co/600x400?text=Mangalica"
-            },
-            new AuctionDto
-            {
-                Id = 2,
-                Title = "5 kg Termelői Akácméz",
-                Description = "2026-os pergetés, 100% tiszta mecseki akácméz.",
-                Category = "Méz & Lekvár",
-                SellerName = "Mecsek Méhészet",
-                StartingPrice = 15000,
-                CurrentPrice = 19500,
-                MinBidIncrement = 500,
-                BidCount = 6,
-                EndTime = DateTime.UtcNow.AddHours(14),
-                ImageUrl = "https://placehold.co/600x400?text=Akacmez"
-            }
-        };
+        private readonly AppDbContext _context;
 
-        [HttpGet]
-        public ActionResult<IEnumerable<AuctionDto>> GetAll()
+        public AuctionsController(AppDbContext context)
         {
-            return Ok(_mockAuctions);
+            _context = context;
         }
 
-        [HttpGet("{id}")]
-        public ActionResult<AuctionDto> GetById(int id)
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<AuctionDto>>> GetAll()
         {
-            var auction = _mockAuctions.FirstOrDefault(a => a.Id == id);
-            if (auction == null)
+            var items = await _context.Auctions
+                .AsNoTracking()
+                .OrderBy(a => a.Id)
+                .Select(a => new AuctionDto
+                {
+                    Id = a.Id,
+                    Title = a.Title,
+                    Category = a.Category,
+                    SellerName = a.ProducerName,
+                    StartingPrice = a.StartingPrice,
+                    CurrentPrice = a.CurrentPrice,
+                    BidCount = a.BidCount,
+                    EndTime = a.EndTime,
+                    ImageUrl = a.ImageUrl
+                })
+                .ToListAsync();
+
+            return Ok(items);
+        }
+
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<AuctionDto>> GetById(int id)
+        {
+            var a = await _context.Auctions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == id);
+
+            if (a is null)
             {
                 return NotFound(new { message = "A keresett aukció nem található." });
             }
-            return Ok(auction);
+
+            return Ok(new AuctionDto
+            {
+                Id = a.Id,
+                Title = a.Title,
+                Category = a.Category,
+                SellerName = a.ProducerName,
+                StartingPrice = a.StartingPrice,
+                CurrentPrice = a.CurrentPrice,
+                BidCount = a.BidCount,
+                EndTime = a.EndTime,
+                ImageUrl = a.ImageUrl
+            });
         }
     }
 }
