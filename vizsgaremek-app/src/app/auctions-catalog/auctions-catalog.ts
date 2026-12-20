@@ -19,6 +19,15 @@ export interface AuctionItem {
   targetTime: number;
 }
 
+export interface BidApiDto {
+  id: number;
+  auctionId: number;
+  userId: number;
+  bidderName: string;
+  amount: number;
+  createdAt: string;
+}
+
 // A tényleges /api/auctions JSON-hoz igazított DTO
 interface AuctionApiDto {
   id: number;
@@ -46,11 +55,16 @@ const HOUR_MS = 60 * 60 * 1000;
 export class AuctionsCatalogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:5063/api/auctions';
+  private readonly apiBaseUrl = 'http://localhost:5063/api';
+  private readonly apiUrl = `${this.apiBaseUrl}/auctions`;
+  private readonly demoUserId = 1;
 
   readonly now = signal(Date.now());
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly bidError = signal<string | null>(null);
+  readonly submittingAuctionId = signal<number | null>(null);
+  readonly bidsByAuction = signal<Record<number, BidApiDto[]>>({});
 
   isAuthenticated = false;
   userRole: 'buyer' | 'producer' = 'producer';
@@ -131,6 +145,17 @@ export class AuctionsCatalogComponent implements OnInit {
     });
   }
 
+  loadBids(auctionId: number): void {
+    this.http.get<BidApiDto[]>(`${this.apiUrl}/${auctionId}/bids`).subscribe({
+      next: (bids) => {
+        this.bidsByAuction.update((map) => ({ ...map, [auctionId]: bids }));
+      },
+      error: () => {
+        // Demóban ne akassza meg a kártyalistát
+      },
+    });
+  }
+
   private mapDtoToItem(dto: AuctionApiDto): AuctionItem {
     const nowMs = Date.now();
     const endMs = Date.parse(dto.endTime);
@@ -195,19 +220,46 @@ export class AuctionsCatalogComponent implements OnInit {
   }
 
   placeBid(auctionId: number): void {
-    this.auctions.update((items) =>
-      items.map((item) => {
-        if (item.id !== auctionId || item.status !== 'active') {
-          return item;
-        }
+    const auction = this.auctions().find((item) => item.id === auctionId);
+    if (!auction || auction.status !== 'active' || this.submittingAuctionId() === auctionId) {
+      return;
+    }
 
-        return {
-          ...item,
-          currentPrice: this.getNextBid(item),
-          bidCount: item.bidCount + 1,
-        };
+    const amount = this.getNextBid(auction);
+    this.bidError.set(null);
+    this.submittingAuctionId.set(auctionId);
+
+    this.http
+      .post<BidApiDto>(`${this.apiUrl}/${auctionId}/bids`, {
+        userId: this.demoUserId,
+        amount,
       })
-    );
+      .subscribe({
+        next: (created) => {
+          this.auctions.update((items) =>
+            items.map((item) => {
+              if (item.id !== auctionId) return item;
+              return {
+                ...item,
+                currentPrice: created?.amount ?? amount,
+                bidCount: item.bidCount + 1,
+              };
+            })
+          );
+          this.loadBids(auctionId);
+          this.submittingAuctionId.set(null);
+        },
+        error: (err) => {
+          const serverMessage =
+            typeof err?.error === 'string'
+              ? err.error
+              : err?.error?.message ?? err?.error?.title;
+          this.bidError.set(
+            serverMessage || 'A licit mentése nem sikerült (ellenőrizd a szervert és az összeget).'
+          );
+          this.submittingAuctionId.set(null);
+        },
+      });
   }
 
   loginAs(role: 'buyer' | 'producer'): void {

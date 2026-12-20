@@ -74,6 +74,10 @@
 
   <!-- Fő tartalom: szűrősáv és aukciós kártyarács -->
   <main class="container main-content">
+    @if (bidError()) {
+      <div class="error-banner" role="alert">{{ bidError() }}</div>
+    }
+
     <!-- Szűrő Sáv: kategória, státusz és rendezés -->
     <div class="filter-bar">
       <!-- Kategória választó (Pill gombok) -->
@@ -196,10 +200,12 @@
                 <button
                   type="button"
                   class="btn btn-primary btn-full"
-                  [disabled]="auction.status !== 'active'"
+                  [disabled]="auction.status !== 'active' || submittingAuctionId() === auction.id"
                   (click)="onAuctionAction(auction)"
                 >
-                  @if (auction.status === 'active') {
+                  @if (submittingAuctionId() === auction.id) {
+                    Licit küldése...
+                  } @else if (auction.status === 'active') {
                     Licitálok ({{ formatPrice(getNextBid(auction)) }} / +{{ auction.bidStep ?? defaultBidStep }} Ft)
                   } @else {
                     Részletek
