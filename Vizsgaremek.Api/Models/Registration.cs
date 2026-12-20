@@ -13,7 +13,7 @@ public class RegisterDto
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "A jelszó megadása kötelező.")]
-    [MinLength(6, ErrorMessage = "A jelszónak legalább 6 karakterből kell állnia.")]
+    [MinLength(8, ErrorMessage = "A jelszónak legalább  karakterből kell állnia.")]
     public string Password { get; set; } = string.Empty;
 
     [Required]

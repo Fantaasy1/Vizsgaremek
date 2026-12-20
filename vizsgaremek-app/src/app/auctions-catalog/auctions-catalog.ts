@@ -1,8 +1,9 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
+import { AuthService } from '../services/auth.service';
 
 export interface AuctionItem {
   id: number;
@@ -28,7 +29,6 @@ export interface BidApiDto {
   createdAt: string;
 }
 
-// A tényleges /api/auctions JSON-hoz igazított DTO
 interface AuctionApiDto {
   id: number;
   title: string;
@@ -55,9 +55,9 @@ const HOUR_MS = 60 * 60 * 1000;
 export class AuctionsCatalogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
   private readonly apiBaseUrl = 'http://localhost:5063/api';
   private readonly apiUrl = `${this.apiBaseUrl}/auctions`;
-  private readonly demoUserId = 1;
 
   readonly now = signal(Date.now());
   readonly loading = signal(true);
@@ -66,9 +66,29 @@ export class AuctionsCatalogComponent implements OnInit {
   readonly submittingAuctionId = signal<number | null>(null);
   readonly bidsByAuction = signal<Record<number, BidApiDto[]>>({});
 
-  isAuthenticated = false;
-  userRole: 'buyer' | 'producer' = 'producer';
-  userInitials = 'KG';
+  get isAuthenticated(): boolean {
+    return !!this.authService.currentUser();
+  }
+
+  get userRole(): 'buyer' | 'producer' {
+    const role = this.authService.currentUser()?.role?.toLowerCase();
+    return role === 'producer' ? 'producer' : 'buyer';
+  }
+
+  get userInitials(): string {
+    const name =
+      this.authService.currentUser()?.fullName ||
+      this.authService.currentUser()?.email ||
+      'KG';
+    return (
+      name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('') || 'KG'
+    );
+  }
 
   readonly searchQuery = signal('');
   readonly categories: string[] = [
@@ -122,6 +142,10 @@ export class AuctionsCatalogComponent implements OnInit {
     }, 1000);
 
     this.destroyRef.onDestroy(() => window.clearInterval(intervalId));
+
+    effect(() => {
+      this.authService.currentUser();
+    });
   }
 
   ngOnInit(): void {
@@ -161,6 +185,13 @@ export class AuctionsCatalogComponent implements OnInit {
     const endMs = Date.parse(dto.endTime);
     const validEndMs = Number.isNaN(endMs) ? nowMs + HOUR_MS : endMs;
     const status: AuctionItem['status'] = validEndMs <= nowMs ? 'closed' : 'active';
+    const normalizedStep =
+      dto.minBidIncrement && dto.minBidIncrement > 0
+        ? dto.minBidIncrement
+        : this.defaultBidStep;
+
+    const basePrice = Number(dto.startingPrice) || 0;
+    const apiCurrent = Number(dto.currentPrice) || 0;
 
     return {
       id: dto.id,
@@ -170,12 +201,16 @@ export class AuctionsCatalogComponent implements OnInit {
       producer: dto.sellerName,
       imageUrl: dto.imageUrl,
       status,
-      startingPrice: dto.startingPrice,
-      currentPrice: dto.currentPrice || dto.startingPrice,
-      bidStep: dto.minBidIncrement ?? this.defaultBidStep,
+      startingPrice: basePrice,
+      currentPrice: apiCurrent > 0 ? apiCurrent : basePrice,
+      bidStep: normalizedStep,
       bidCount: dto.bidCount,
       targetTime: validEndMs,
     };
+  }
+
+  getBidStep(auction: AuctionItem): number {
+    return auction.bidStep > 0 ? auction.bidStep : this.defaultBidStep;
   }
 
   getRemainingMs(auction: AuctionItem): number {
@@ -214,7 +249,7 @@ export class AuctionsCatalogComponent implements OnInit {
   }
 
   getNextBid(auction: AuctionItem): number {
-    const step = auction.bidStep ?? this.defaultBidStep;
+    const step = this.getBidStep(auction);
     const basePrice = Math.max(auction.currentPrice, auction.startingPrice);
     return basePrice + step;
   }
@@ -225,23 +260,27 @@ export class AuctionsCatalogComponent implements OnInit {
       return;
     }
 
+    const user = this.authService.currentUser();
+    const userId = user?.id ?? 1;
     const amount = this.getNextBid(auction);
+
     this.bidError.set(null);
     this.submittingAuctionId.set(auctionId);
 
     this.http
       .post<BidApiDto>(`${this.apiUrl}/${auctionId}/bids`, {
-        userId: this.demoUserId,
+        userId,
         amount,
       })
       .subscribe({
         next: (created) => {
+          const newPrice = Number(created?.amount) || amount;
           this.auctions.update((items) =>
             items.map((item) => {
               if (item.id !== auctionId) return item;
               return {
                 ...item,
-                currentPrice: created?.amount ?? amount,
+                currentPrice: newPrice,
                 bidCount: item.bidCount + 1,
               };
             })
@@ -257,19 +296,16 @@ export class AuctionsCatalogComponent implements OnInit {
           this.bidError.set(
             serverMessage || 'A licit mentése nem sikerült (ellenőrizd a szervert és az összeget).'
           );
+          if (err?.status === 409) {
+            this.loadAuctions();
+          }
           this.submittingAuctionId.set(null);
         },
       });
   }
 
-  loginAs(role: 'buyer' | 'producer'): void {
-    this.isAuthenticated = true;
-    this.userRole = role;
-    this.userInitials = role === 'producer' ? 'KG' : 'NE';
-  }
-
   logout(): void {
-    this.isAuthenticated = false;
+    this.authService.logout();
   }
 
   selectCategory(category: string): void {
