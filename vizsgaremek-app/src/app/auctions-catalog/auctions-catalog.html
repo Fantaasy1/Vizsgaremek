@@ -27,9 +27,9 @@
           <button type="button" class="btn btn-ghost" (click)="loginAs('buyer')">
             Bejelentkezés
           </button>
-          <button type="button" class="btn btn-primary" (click)="loginAs('producer')">
+          <a routerLink="/register" class="btn btn-primary">
             Regisztráció
-          </button>
+          </a>
         </div>
       } @else {
         <!-- Jobb oldal: Bejelentkezett nézet (szerepkörfüggő akciókkal) -->
