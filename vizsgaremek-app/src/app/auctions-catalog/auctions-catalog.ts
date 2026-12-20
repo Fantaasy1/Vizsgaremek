@@ -1,41 +1,40 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 
-// Egy aukciós tétel adatmodellje (backend/API DTO-val is könnyen egyeztethető)
 export interface AuctionItem {
   id: number;
   title: string;
+  description: string;
   category: string;
   producer: string;
   imageUrl: string;
   status: 'active' | 'upcoming' | 'closed';
-  startingPrice: number; // Termékenként eltérő kezdő licit (Ft)
-  currentPrice: number;  // Aktuális legmagasabb licit (induláskor a startingPrice-szal egyezik)
-  bidStep?: number;      // Licitlépésköz (Ft); ha nincs megadva, 100 Ft
+  startingPrice: number;
+  currentPrice: number;
+  bidStep: number;
   bidCount: number;
   targetTime: number;
 }
 
-// Bemeneti típus a createAuctionItem segédfüggvényhez: currentPrice és bidCount opcionális
-type AuctionSeedInput = Omit<AuctionItem, 'currentPrice' | 'bidCount'> & {
-  currentPrice?: number;
-  bidCount?: number;
-};
-
-// Időszámításhoz használt konstansok ezredmásodpercben
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-
-// Segédfüggvény: a currentPrice nem fix érték, hanem a startingPrice-ból indul
-function createAuctionItem(seed: AuctionSeedInput): AuctionItem {
-  return {
-    ...seed,
-    currentPrice: seed.currentPrice ?? seed.startingPrice,
-    bidCount: seed.bidCount ?? 0,
-  };
+// A tényleges /api/auctions JSON-hoz igazított DTO
+interface AuctionApiDto {
+  id: number;
+  title: string;
+  description?: string;
+  category: string;
+  sellerName: string;
+  startingPrice: number;
+  currentPrice: number;
+  minBidIncrement?: number;
+  bidCount: number;
+  endTime: string;
+  imageUrl: string;
 }
+
+const HOUR_MS = 60 * 60 * 1000;
 
 @Component({
   selector: 'app-auctions-catalog',
@@ -44,19 +43,19 @@ function createAuctionItem(seed: AuctionSeedInput): AuctionItem {
   templateUrl: './auctions-catalog.html',
   styleUrl: './auctions-catalog.css',
 })
-export class AuctionsCatalogComponent {
-  // Komponens megsemmisülésekor a futó időzítők takarításához
+export class AuctionsCatalogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = 'http://localhost:5063/api/auctions';
 
-  // Másodpercenként frissülő aktuális időbélyeg a visszaszámlálóhoz
   readonly now = signal(Date.now());
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
 
-  // Egyszerű mock bejelentkezési és szerepkör állapot
   isAuthenticated = false;
   userRole: 'buyer' | 'producer' = 'producer';
   userInitials = 'KG';
 
-  // Szűrési és rendezési állapotok (Angular signals)
   readonly searchQuery = signal('');
   readonly categories: string[] = [
     'Összes',
@@ -70,58 +69,9 @@ export class AuctionsCatalogComponent {
   readonly sortBy = signal<'ending_soon' | 'lowest_price' | 'most_bids'>('ending_soon');
   readonly expiringSoonOnly = signal(false);
 
-  // Alapértelmezett licitlépésköz (100 Ft)
   readonly defaultBidStep = 100;
+  readonly auctions = signal<AuctionItem[]>([]);
 
-  // Aukciós tételek listája: a currentPrice automatikusan a startingPrice-ról indul
-  readonly auctions = signal<AuctionItem[]>([
-    createAuctionItem({
-      id: 1,
-      title: 'Fél mangalica húscsomag (kb. 35-40 kg) – Novemberi vágás',
-      category: 'Húskészítmények (Mangalica)',
-      producer: 'Kovács Gazdaság – Pécs',
-      imageUrl: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?auto=format&fit=crop&w=900&q=80',
-      status: 'active',
-      startingPrice: 70000,
-      bidStep: 100,
-      targetTime: Date.now() + 10 * 60 * 1000,
-    }),
-    createAuctionItem({
-      id: 2,
-      title: '6 hónapos érlelt juhsajt és gomolya válogatás (4,5 kg)',
-      category: 'Tejtermékek',
-      producer: 'Bükk-aljai Sajtműhely – Eger',
-      imageUrl: 'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=900&q=80',
-      status: 'active',
-      startingPrice: 35000,
-      bidStep: 100,
-      targetTime: Date.now() + 6 * HOUR_MS + 41 * 60 * 1000,
-    }),
-    createAuctionItem({
-      id: 3,
-      title: '12 üveges Hársméz 1000g/db',
-      category: 'Méz',
-      producer: 'Méhesvölgy Családi Gazdaság – Gödöllő',
-      imageUrl: 'Images/HarsfaMez.jpeg',
-      status: 'active',
-      startingPrice: 2500,
-      bidStep: 100,
-      targetTime: Date.now() + 1 * DAY_MS + 9 * HOUR_MS + 12 * 60 * 1000,
-    }),
-    createAuctionItem({
-      id: 4,
-      title: 'Hazai Pálinka /liter',
-      category: 'Hazai Pálinka Válogatás',
-      producer: 'Kis- és Nagy Főzde – Budapest',
-      imageUrl: 'Images/HaziPalinka.jpeg',
-      status: 'active',
-      startingPrice: 12000,
-      bidStep: 100,
-      targetTime: Date.now() + 18 * HOUR_MS + 5 * 60 * 1000,
-    }),
-  ]);
-
-  // Szűrt és rendezett aukciós lista, amely automatikusan frissül a signalok változásakor
   readonly filteredAuctions = computed(() => {
     const currentNow = this.now();
     const query = this.searchQuery().trim().toLowerCase();
@@ -130,12 +80,13 @@ export class AuctionsCatalogComponent {
     const sort = this.sortBy();
     const expiringOnly = this.expiringSoonOnly();
 
-    // Hátralévő idő kiszámítása (0 alá nem mehet)
     const getRemaining = (item: AuctionItem) => Math.max(0, item.targetTime - currentNow);
 
     const filtered = this.auctions().filter((item) => {
       if (item.status !== status) return false;
-      if (category !== 'Összes' && item.category !== category) return false;
+      if (category !== 'Összes' && !item.category.toLowerCase().includes(category.toLowerCase())) {
+        return false;
+      }
       if (expiringOnly && getRemaining(item) > 24 * HOUR_MS) return false;
       if (query && !`${item.title} ${item.producer} ${item.category}`.toLowerCase().includes(query)) {
         return false;
@@ -143,7 +94,6 @@ export class AuctionsCatalogComponent {
       return true;
     });
 
-    // Eredeti tömb másolatán rendezünk a kiválasztott szempont szerint
     return [...filtered].sort((a, b) => {
       if (sort === 'ending_soon') return getRemaining(a) - getRemaining(b);
       if (sort === 'lowest_price') return a.currentPrice - b.currentPrice;
@@ -153,28 +103,66 @@ export class AuctionsCatalogComponent {
   });
 
   constructor() {
-    // 1 másodperces intervallum a visszaszámláló frissítéséhez
     const intervalId = window.setInterval(() => {
       this.now.set(Date.now());
     }, 1000);
 
-    // Intervallum leállítása, ha a komponens elhagyásra kerül
     this.destroyRef.onDestroy(() => window.clearInterval(intervalId));
   }
 
-  // Kiszámolja, mennyi idő van még hátra az aukció célidőpontjáig
+  ngOnInit(): void {
+    this.loadAuctions();
+  }
+
+  loadAuctions(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    this.http.get<AuctionApiDto[]>(this.apiUrl).subscribe({
+      next: (rows) => {
+        const mapped = rows.map((dto) => this.mapDtoToItem(dto));
+        this.auctions.set(mapped);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Nem sikerült betölteni az aukciókat a szerverről.');
+        this.loading.set(false);
+      },
+    });
+  }
+
+  private mapDtoToItem(dto: AuctionApiDto): AuctionItem {
+    const nowMs = Date.now();
+    const endMs = Date.parse(dto.endTime);
+    const validEndMs = Number.isNaN(endMs) ? nowMs + HOUR_MS : endMs;
+    const status: AuctionItem['status'] = validEndMs <= nowMs ? 'closed' : 'active';
+
+    return {
+      id: dto.id,
+      title: dto.title,
+      description: dto.description ?? '',
+      category: dto.category,
+      producer: dto.sellerName,
+      imageUrl: dto.imageUrl,
+      status,
+      startingPrice: dto.startingPrice,
+      currentPrice: dto.currentPrice || dto.startingPrice,
+      bidStep: dto.minBidIncrement ?? this.defaultBidStep,
+      bidCount: dto.bidCount,
+      targetTime: validEndMs,
+    };
+  }
+
   getRemainingMs(auction: AuctionItem): number {
     return Math.max(0, auction.targetTime - this.now());
   }
 
-  // Emberileg olvasható visszaszámláló szöveget készít (nap, óra, perc, mp)
   getCountdownText(auction: AuctionItem): string {
     if (auction.status === 'closed') {
       return 'Aukció lezárult';
     }
 
     const diffMs = this.getRemainingMs(auction);
-
     if (diffMs <= 0) {
       return auction.status === 'upcoming' ? 'Hamarosan indul' : 'Aukció lezárult';
     }
@@ -194,21 +182,18 @@ export class AuctionsCatalogComponent {
     return auction.status === 'upcoming' ? `Indul: ${timePart}` : timePart;
   }
 
-  // Akkor igaz, ha aktív aukciónál 1 órán belül lejár a határidő
   isUrgent(auction: AuctionItem): boolean {
     if (auction.status !== 'active') return false;
     const diffMs = this.getRemainingMs(auction);
     return diffMs > 0 && diffMs <= HOUR_MS;
   }
 
-  // Kiszámolja a következő érvényes licitösszeget (kezdő licit és aktuális ár közül a nagyobb + lépésköz)
   getNextBid(auction: AuctionItem): number {
     const step = auction.bidStep ?? this.defaultBidStep;
     const basePrice = Math.max(auction.currentPrice, auction.startingPrice);
     return basePrice + step;
   }
 
-  // Új licit leadása egy aktív aukcióra (emeli a currentPrice-t és a licitek számát)
   placeBid(auctionId: number): void {
     this.auctions.update((items) =>
       items.map((item) => {
@@ -225,29 +210,24 @@ export class AuctionsCatalogComponent {
     );
   }
 
-  // Mock bejelentkezés adott szerepkörrel
   loginAs(role: 'buyer' | 'producer'): void {
     this.isAuthenticated = true;
     this.userRole = role;
     this.userInitials = role === 'producer' ? 'KG' : 'NE';
   }
 
-  // Kijelentkezés
   logout(): void {
     this.isAuthenticated = false;
   }
 
-  // Kategória szűrő beállítása
   selectCategory(category: string): void {
     this.selectedCategory.set(category);
   }
 
-  // Státusz szűrő beállítása
   selectStatus(status: 'active' | 'upcoming' | 'closed'): void {
     this.selectedStatus.set(status);
   }
 
-  // "Hamarosan lejáró" szűrő kapcsolása (automatikusan aktív + lejáró rendezésre vált)
   toggleExpiringSoon(): void {
     const next = !this.expiringSoonOnly();
     this.expiringSoonOnly.set(next);
@@ -257,7 +237,6 @@ export class AuctionsCatalogComponent {
     }
   }
 
-  // Minden szűrő és rendezés visszaállítása alaphelyzetbe
   resetFilters(): void {
     this.searchQuery.set('');
     this.selectedCategory.set('Összes');
@@ -266,17 +245,14 @@ export class AuctionsCatalogComponent {
     this.expiringSoonOnly.set(false);
   }
 
-  // Ár formázása ezres tagolással (pl. 18 000 Ft)
   formatPrice(price: number): string {
     return price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' Ft';
   }
 
-  // Új aukció gomb eseménykezelője (később navigáció / modal)
   onNewAuction(): void {
     alert('Új aukció létrehozása (Termelői funkció)');
   }
 
-  // Kártyán lévő műveletgomb eseménykezelője: azonnali licitálás + árfrissítés
   onAuctionAction(auction: AuctionItem): void {
     this.placeBid(auction.id);
   }

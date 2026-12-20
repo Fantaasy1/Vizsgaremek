@@ -17,7 +17,7 @@ public class Auction
     public User? Producer { get; set; }
 
     public List<Bid> Bids { get; set; } = new();
-    public string Description { get; internal set; }
+    public string Description { get; set; } = string.Empty;
 }
 
 public class Bid

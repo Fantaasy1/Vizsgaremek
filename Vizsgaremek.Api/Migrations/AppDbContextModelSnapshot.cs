@@ -40,6 +40,10 @@ namespace Vizsgaremek.Api.Migrations
                     b.Property<int>("CurrentPrice")
                         .HasColumnType("int");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<DateTime>("EndTime")
                         .HasColumnType("datetime(6)");
 
@@ -68,7 +72,7 @@ namespace Vizsgaremek.Api.Migrations
 
                     b.HasIndex("ProducerId");
 
-                    b.ToTable("Auctions", (string)null);
+                    b.ToTable("Auctions");
                 });
 
             modelBuilder.Entity("Vizsgaremek.Api.Models.Bid", b =>
@@ -97,7 +101,7 @@ namespace Vizsgaremek.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Bids", (string)null);
+                    b.ToTable("Bids");
                 });
 
             modelBuilder.Entity("Vizsgaremek.Api.Models.User", b =>
@@ -132,7 +136,7 @@ namespace Vizsgaremek.Api.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("Vizsgaremek.Api.Models.Auction", b =>
