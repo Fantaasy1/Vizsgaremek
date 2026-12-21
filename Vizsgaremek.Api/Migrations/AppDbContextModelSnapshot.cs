@@ -51,6 +51,9 @@ namespace Vizsgaremek.Api.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<bool>("IsCancelled")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<int?>("ProducerId")
                         .HasColumnType("int");
 

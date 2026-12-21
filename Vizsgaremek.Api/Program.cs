@@ -63,7 +63,9 @@ using (var scope = app.Services.CreateScope())
         db.SaveChanges();
     }
 
-    if (!db.Auctions.Any())
+    // A törölt aukciókat is figyelembe vesszük az ellenőrzésnél
+    // Így nem jönnek létre újra a törölt mintaaukciók
+    if (!db.Auctions.IgnoreQueryFilters().Any())
     {
         var now = DateTime.UtcNow;
         db.Auctions.AddRange(

@@ -1,7 +1,8 @@
 <div class="admin-container">
 
-  <h1>Adminisztráció</h1>
+   <h1>Adminisztráció</h1>
 
+  <!-- Statisztikai kártyák -->
   <div class="statistics">
 
     <!-- Összes felhasználó száma -->
@@ -56,14 +57,15 @@
 
   </div>
 
-  <!-- Felhasználók kezelése -->
+  <!-- FELHASZNÁLÓK KEZELÉSE -->
+
   @if (activeTab === 'users') {
 
     <div class="admin-panel">
 
       <table>
 
-        <!-- A táblázat fejléce -->
+        <!-- Táblázat fejléce -->
         <thead>
           <tr>
             <th>ID</th>
@@ -78,6 +80,7 @@
         <!-- Felhasználók adatainak megjelenítése -->
         <tbody>
 
+          <!-- Felhasználók listázása -->
           @for (user of users; track user.id) {
 
             <tr>
@@ -101,7 +104,7 @@
 
               </td>
 
-              <!-- Felhasználó státuszának megjelenítése -->
+              <!-- Felhasználó állapota -->
               <td>
 
                 @if (user.isSuspended) {
@@ -120,7 +123,7 @@
 
               </td>
 
-              <!-- Felfüggesztés és aktiválás gomb -->
+              <!-- Felfüggesztés vagy aktiválás -->
               <td>
 
                 <button
@@ -149,10 +152,16 @@
 
   }
 
-  <!-- Aukciók kezelése -->
+  <!-- AUKCIÓK KEZELÉSE -->
+
   @if (activeTab === 'auctions') {
 
     <div class="admin-panel">
+
+      <!-- Hibaüzenet megjelenítése -->
+      @if (auctionError) {
+        <p role="alert">{{ auctionError }}</p>
+      }
 
       <table>
 
@@ -168,6 +177,151 @@
 
         <!-- Ide kerülnek majd az aukciók -->
         <tbody>
+
+          <!-- Végigmegyünk az aukciók listáján -->
+          @for (auction of auctions; track auction.id) {
+
+            <tr>
+
+              <!-- Termék neve -->
+              <td>{{ auction.title }}</td>
+
+              <!-- Termelő neve -->
+              <td>{{ auction.producerName }}</td>
+
+              <!-- Aukció állapota -->
+              <td>
+
+                <span
+                  [class.status-active]="auction.status === 'Aktív'"
+                  [class.status-suspended]="auction.status === 'Lezárt'">
+
+                  {{ auction.status }}
+
+                </span>
+
+              </td>
+
+              <!-- Műveleti gombok -->
+              <td>
+
+                <!-- Aukció részleteinek megnyitása -->
+                <button
+                  (click)="showDetails(auction.id)">
+
+                  @if (selectedId === auction.id) {
+                    Bezárás
+                  } @else {
+                    Megtekintés
+                  }
+
+                </button>
+
+                <!-- Aukció törlése -->
+                <button
+                  class="suspend-button"
+                  [disabled]="deletingId !== null"
+                  (click)="deleteAuction(auction)">
+
+                  @if (deletingId === auction.id) {
+                    Törlés...
+                  } @else {
+                    Törlés
+                  }
+
+                </button>
+
+              </td>
+
+            </tr>
+
+            <!-- Kiválasztott aukció részletes adatai -->
+            @if (selectedId === auction.id) {
+
+              <tr>
+
+                <!-- A négy oszlop egyesítése -->
+                <td colspan="4">
+
+                  <!-- Termék képe, ha rendelkezésre áll -->
+                  @if (auction.imageUrl) {
+
+                    <img
+                      [src]="auction.imageUrl"
+                      [alt]="auction.title"
+                      width="140">
+
+                  }
+
+                  <!-- Termék kategóriája -->
+                  <p>
+                    <strong>Kategória:</strong>
+                    {{ auction.category }}
+                  </p>
+
+                  <!-- Termék leírása -->
+                  <p>
+                    <strong>Leírás:</strong>
+                    {{ auction.description || 'Nincs leírás.' }}
+                  </p>
+
+                  <!-- Kezdőár -->
+                  <p>
+                    <strong>Kezdőár:</strong>
+                    {{ auction.startingPrice }} Ft
+                  </p>
+
+                  <!-- Jelenlegi ár -->
+                  <p>
+                    <strong>Jelenlegi ár:</strong>
+                    {{ auction.currentPrice }} Ft
+                  </p>
+
+                  <!-- Licitek száma -->
+                  <p>
+                    <strong>Licitek száma:</strong>
+                    {{ auction.bidCount }}
+                  </p>
+
+                  <!-- Aukció kezdete -->
+                  <p>
+                    <strong>Kezdés:</strong>
+                    {{ formatDate(auction.startTime) }}
+                  </p>
+
+                  <!-- Aukció vége -->
+                  <p>
+                    <strong>Lejárat:</strong>
+                    {{ formatDate(auction.endTime) }}
+                  </p>
+
+                </td>
+
+              </tr>
+
+            }
+
+          } @empty {
+
+            <!-- Ha nincs megjeleníthető aukció -->
+            @if (!auctionError) {
+
+              <tr>
+                <td colspan="4">
+
+                  @if (loadingAuctions) {
+                    Adatok betöltése...
+                  } @else {
+                    Nincs megjeleníthető aukció.
+                  }
+
+                </td>
+              </tr>
+
+            }
+
+          }
+
         </tbody>
 
       </table>
@@ -176,12 +330,13 @@
 
   }
 
-  <!-- Kategóriák kezelése -->
+  <!-- KATEGÓRIÁK KEZELÉSE -->
+
   @if (activeTab === 'categories') {
 
     <div class="admin-panel">
 
-      <!-- Új kategória nevének megadása -->
+      <!-- Új kategória megadása -->
       <input type="text" placeholder="Új kategória neve">
 
       <!-- Kategória hozzáadása -->

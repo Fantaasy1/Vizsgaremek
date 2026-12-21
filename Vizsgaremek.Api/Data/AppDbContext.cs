@@ -17,7 +17,15 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // Biztosítja, hogy két felhasználó ne regisztrálhasson ugyanazzal az e-mail címmel
+         // A törölt aukciók kiszűrése
+        modelBuilder.Entity<Auction>()
+            .HasQueryFilter(a => !a.IsCancelled);
+
+        // A törölt aukciókhoz tartozó licitek kiszűrése az adatbázisban továbbra is megmaradnak
+        modelBuilder.Entity<Bid>()
+            .HasQueryFilter(b => !b.Auction!.IsCancelled);
+
+        // Két felhasználó ne regisztrálhasson ugyanazzal az e-mail címmel
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Email)
             .IsUnique();

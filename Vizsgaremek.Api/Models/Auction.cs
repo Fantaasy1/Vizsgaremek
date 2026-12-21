@@ -18,6 +18,12 @@ public class Auction
 
     public List<Bid> Bids { get; set; } = new();
     public string Description { get; set; } = string.Empty;
+
+    // Az admin által törölt aukciók jelölése
+    // false = nincs törölve
+    // true = törölve
+    public bool IsCancelled { get; set; } = false;
+
 }
 
 public class Bid
