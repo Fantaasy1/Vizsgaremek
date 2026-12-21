@@ -27,7 +27,7 @@ export interface UserResponse {
 })
 export class AuthService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:5063/api/auth';
+  private apiUrl = 'http://localhost:5063/api/Auth';
   private storageKey = 'vizsgaremek_user';
 
   currentUser = signal<UserResponse | null>(this.loadUserFromStorage());

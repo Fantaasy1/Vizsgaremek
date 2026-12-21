@@ -1,0 +1,32 @@
+<div class="register-page">
+  <form (ngSubmit)="submit()" class="register-form">
+    <h2>Regisztráció</h2>
+
+    @if (registerError()) {
+      <div class="alert-error" role="alert">
+        {{ registerError() }}
+      </div>
+    }
+
+    <div class="field-stack">
+      <label class="field">
+        <span>Név</span>
+        <input type="text" name="name" [(ngModel)]="name" [disabled]="isSubmitting()" required />
+      </label>
+
+      <label class="field">
+        <span>E-mail</span>
+        <input type="email" name="email" [(ngModel)]="email" [disabled]="isSubmitting()" required />
+      </label>
+
+      <label class="field">
+        <span>Jelszó</span>
+        <input type="password" name="password" [(ngModel)]="password" [disabled]="isSubmitting()" required />
+      </label>
+    </div>
+
+    <button type="submit" class="submit-btn" [disabled]="isSubmitting()">
+      {{ isSubmitting() ? 'Regisztráció...' : 'Regisztráció' }}
+    </button>
+  </form>
+</div>

@@ -1,0 +1,41 @@
+<section class="auth-card">
+  <h1>Bejelentkezés</h1>
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <form (ngSubmit)="onSubmit()" class="field">
+    <div class="field">
+      <label for="email">E-mail</label>
+      <input
+        id="email"
+        name="email"
+        type="email"
+        [(ngModel)]="email"
+        required
+        autocomplete="email"
+      />
+    </div>
+
+    <div class="field">
+      <label for="password">Jelszó</label>
+      <input
+        id="password"
+        name="password"
+        type="password"
+        [(ngModel)]="password"
+        required
+        autocomplete="current-password"
+      />
+    </div>
+
+    <button type="submit" [disabled]="loading()">
+      {{ loading() ? 'Belépés...' : 'Bejelentkezés' }}
+    </button>
+  </form>
+
+  <p>
+    Még nincs fiókod? <a routerLink="/register">Regisztráció</a>
+  </p>
+</section>
