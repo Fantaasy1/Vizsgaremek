@@ -1,0 +1,173 @@
+/* Az admin oldal háttere és betűtípusa */
+:host {
+  display: block;
+  background-color: #faf7f2;
+  min-height: 100vh;
+  font-family: Arial, sans-serif;
+  color: #1c1917;
+}
+
+.admin-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 30px;
+}
+
+/* Az oldal főcíme */
+h1 {
+  font-size: 30px;
+  margin-bottom: 25px;
+}
+
+/* A statisztikai kártyák elrendezése */
+.statistics {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+.stat-card {
+  background-color: white;
+  border: 1px solid #e7e5e4;
+  border-radius: 12px;
+  padding: 20px;
+  flex: 1;
+}
+
+.stat-card p {
+  font-size: 14px;
+  color: #57534e;
+  margin: 0;
+}
+
+.stat-card h2 {
+  color: #1b4d3e;
+  font-size: 26px;
+  margin: 10px 0 0 0;
+}
+
+/* Menüpontok elrendezése */
+.admin-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.admin-tabs button {
+  background-color: transparent;
+  border: none;
+  padding: 12px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #1b4d3e;
+  cursor: pointer;
+}
+
+.admin-tabs button:hover {
+  background-color: #e7e5e4;
+  border-radius: 8px;
+}
+
+/* Kiválasztott menüpont aláhúzása */
+.admin-tabs button.active {
+  border-bottom: 3px solid #1b4d3e;
+}
+
+/* A táblázatokat tartalmazó doboz */
+.admin-panel {
+  background-color: white;
+  border: 1px solid #e7e5e4;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+thead {
+  background-color: #f1f3ef;
+}
+
+th, td {
+  text-align: left;
+  padding: 15px;
+  border-bottom: 1px solid #e7e5e4;
+  font-size: 14px;
+}
+
+tbody tr:hover {
+  background-color: #faf7f2;
+}
+
+/* Szerepkörválasztó legördülő menü */
+select {
+  padding: 8px;
+  border: 1px solid #d6d3d1;
+  border-radius: 8px;
+  background-color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* Aktív felhasználó zöld státusza */
+.status-active {
+  background-color: #dcfce7;
+  color: #166534;
+  padding: 5px 10px;
+  border-radius: 15px;
+  font-size: 13px;
+}
+
+/* Felfüggesztett felhasználó piros státusza */
+.status-suspended {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  padding: 5px 10px;
+  border-radius: 15px;
+  font-size: 13px;
+}
+
+/* Kategória beviteli mezője */
+.admin-panel input {
+  padding: 10px;
+  margin: 15px;
+  border: 1px solid #d6d3d1;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+/* Műveleti gombok */
+.admin-panel button {
+  background-color: #1b4d3e;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 15px;
+  cursor: pointer;
+}
+
+.admin-panel button:hover {
+  background-color: #143b2f;
+}
+
+.admin-panel button.suspend-button {
+  background-color: #b91c1c;
+}
+
+.admin-panel button.suspend-button:hover {
+  background-color: #991b1b;
+}
+
+/* Kategóriák listája */
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+li {
+  padding: 15px;
+  border-bottom: 1px solid #e7e5e4;
+}

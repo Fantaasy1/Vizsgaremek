@@ -1,0 +1,198 @@
+<div class="admin-container">
+
+  <h1>Adminisztráció</h1>
+
+  <div class="statistics">
+
+    <!-- Összes felhasználó száma -->
+    <div class="stat-card">
+      <p>Összes felhasználó</p>
+      <h2>{{ users.length }}</h2>
+    </div>
+
+    <!-- Aktív aukciók száma -->
+    <div class="stat-card">
+      <p>Aktív aukciók</p>
+      <h2>0</h2>
+    </div>
+
+    <!-- Mai licitek száma -->
+    <div class="stat-card">
+      <p>Mai licitek száma</p>
+      <h2>0</h2>
+    </div>
+
+    <!-- Sikeres zárások összértéke -->
+    <div class="stat-card">
+      <p>Sikeres zárások értéke</p>
+      <h2>0 Ft</h2>
+    </div>
+
+  </div>
+
+  <!-- Admin menüpontok -->
+  <div class="admin-tabs">
+
+    <!-- Felhasználók menüpont -->
+    <button
+      (click)="changeTab('users')"
+      [class.active]="activeTab === 'users'">
+      Felhasználók
+    </button>
+
+    <!-- Aukciók menüpont -->
+    <button
+      (click)="changeTab('auctions')"
+      [class.active]="activeTab === 'auctions'">
+      Aukciók
+    </button>
+
+    <!-- Kategóriák menüpont -->
+    <button
+      (click)="changeTab('categories')"
+      [class.active]="activeTab === 'categories'">
+      Kategóriák
+    </button>
+
+  </div>
+
+  <!-- Felhasználók kezelése -->
+  @if (activeTab === 'users') {
+
+    <div class="admin-panel">
+
+      <table>
+
+        <!-- A táblázat fejléce -->
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Név</th>
+            <th>E-mail</th>
+            <th>Szerepkör</th>
+            <th>Státusz</th>
+            <th>Műveletek</th>
+          </tr>
+        </thead>
+
+        <!-- Felhasználók adatainak megjelenítése -->
+        <tbody>
+
+          @for (user of users; track user.id) {
+
+            <tr>
+
+              <td>{{ user.id }}</td>
+              <td>{{ user.fullName }}</td>
+              <td>{{ user.email }}</td>
+
+              <!-- Szerepkör kiválasztása -->
+              <td>
+
+                <select
+                  [ngModel]="user.role"
+                  (ngModelChange)="changeRole(user, $event)">
+
+                  <option value="buyer">Vásárló</option>
+                  <option value="producer">Termelő</option>
+                  <option value="admin">Admin</option>
+
+                </select>
+
+              </td>
+
+              <!-- Felhasználó státuszának megjelenítése -->
+              <td>
+
+                @if (user.isSuspended) {
+
+                  <span class="status-suspended">
+                    Felfüggesztve
+                  </span>
+
+                } @else {
+
+                  <span class="status-active">
+                    Aktív
+                  </span>
+
+                }
+
+              </td>
+
+              <!-- Felfüggesztés és aktiválás gomb -->
+              <td>
+
+                <button
+                  (click)="toggleSuspension(user)"
+                  [class.suspend-button]="!user.isSuspended">
+
+                  @if (user.isSuspended) {
+                    Aktiválás
+                  } @else {
+                    Felfüggesztés
+                  }
+
+                </button>
+
+              </td>
+
+            </tr>
+
+          }
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+  }
+
+  <!-- Aukciók kezelése -->
+  @if (activeTab === 'auctions') {
+
+    <div class="admin-panel">
+
+      <table>
+
+        <!-- Aukciók táblázatának fejléce -->
+        <thead>
+          <tr>
+            <th>Cím</th>
+            <th>Termelő</th>
+            <th>Állapot</th>
+            <th>Műveletek</th>
+          </tr>
+        </thead>
+
+        <!-- Ide kerülnek majd az aukciók -->
+        <tbody>
+        </tbody>
+
+      </table>
+
+    </div>
+
+  }
+
+  <!-- Kategóriák kezelése -->
+  @if (activeTab === 'categories') {
+
+    <div class="admin-panel">
+
+      <!-- Új kategória nevének megadása -->
+      <input type="text" placeholder="Új kategória neve">
+
+      <!-- Kategória hozzáadása -->
+      <button>Hozzáadás</button>
+
+      <!-- Meglévő kategóriák listája -->
+      <ul>
+      </ul>
+
+    </div>
+
+  }
+
+</div>
