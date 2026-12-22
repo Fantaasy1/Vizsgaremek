@@ -107,6 +107,26 @@ namespace Vizsgaremek.Api.Migrations
                     b.ToTable("Bids");
                 });
 
+            modelBuilder.Entity("Vizsgaremek.Api.Models.Category", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Categories");
+                });
+
             modelBuilder.Entity("Vizsgaremek.Api.Models.User", b =>
                 {
                     b.Property<int>("Id")

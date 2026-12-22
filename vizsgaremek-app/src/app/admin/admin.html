@@ -336,14 +336,26 @@
 
     <div class="admin-panel">
 
-      <!-- Új kategória megadása -->
-      <input type="text" placeholder="Új kategória neve">
+      <!-- Az új kategória nevének megadása -->
+      <input
+        type="text"
+        placeholder="Új kategória neve"
+        [(ngModel)]="newCategoryName">
 
-      <!-- Kategória hozzáadása -->
-      <button>Hozzáadás</button>
+      <!-- Kattintáskor meghívjuk az addCategory függvényt -->
+      <button (click)="addCategory()">
+        Hozzáadás
+      </button>
 
       <!-- Meglévő kategóriák listája -->
       <ul>
+
+        @for (category of categories; track category.id) {
+
+          <li>{{ category.name }}</li>
+
+        }
+
       </ul>
 
     </div>

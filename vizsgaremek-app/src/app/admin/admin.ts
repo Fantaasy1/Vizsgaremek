@@ -27,6 +27,13 @@ interface Auction {
   endTime: string;
 }
 
+// Kategóriák adatainak meghatározása
+interface Category {
+  id: number;
+  name: string;
+  description: string | null;
+}
+
 // Az admin komponens beállításai
 @Component({
   selector: 'app-admin',
@@ -59,6 +66,12 @@ export class Admin implements OnInit {
   // Aukciók listája
   auctions: Auction[] = [];
 
+  // Kategóriák listája
+  categories: Category[] = [];
+
+  // Az új kategória neve
+  newCategoryName: string = '';
+
   // A megtekintésre kiválasztott aukció azonosítója
   selectedId: number | null = null;
 
@@ -75,6 +88,7 @@ export class Admin implements OnInit {
   ngOnInit(): void {
     this.loadUsers();
     this.loadAuctions();
+    this.loadCategories();
   }
 
   // Menüpontok közötti váltás
@@ -373,6 +387,110 @@ export class Admin implements OnInit {
 
     // Képernyő frissítése
     this.cdr.markForCheck();
+  }
+
+  // ---------------- KATEGÓRIÁK KEZELÉSE ----------------
+
+  // Kategóriák betöltése
+  loadCategories(): void {
+
+    // Ideiglenes tesztadatok
+    if (this.testMode) {
+
+      this.categories = [
+        {
+          id: 1,
+          name: 'Húskészítmények',
+          description: null
+        },
+        {
+          id: 2,
+          name: 'Tejtermékek',
+          description: null
+        },
+        {
+          id: 3,
+          name: 'Méz',
+          description: null
+        },
+        {
+          id: 4,
+          name: 'Pálinka',
+          description: null
+        }
+      ];
+
+      return;
+    }
+
+    // Kategóriák lekérése a backendből
+    this.http.get<Category[]>(
+      this.apiUrl + '/categories'
+    ).subscribe({
+
+      // A kapott kategóriák eltárolása
+      next: (data) => {
+        this.categories = data;
+        this.cdr.markForCheck();
+      },
+
+      // Sikertelen lekérés esetén hibaüzenet
+      error: () => {
+        alert('Nem sikerült betölteni a kategóriákat.');
+      }
+
+    });
+  }
+
+  // Új kategória hozzáadása
+  addCategory(): void {
+
+    // Kategória hozzáadása tesztelési módban
+    if (this.testMode) {
+
+      // Új kategória hozzáadása a lista végéhez
+      this.categories.push({
+        id: this.categories.length + 1,
+        name: this.newCategoryName,
+        description: null
+      });
+
+      // A beviteli mező kiürítése
+      this.newCategoryName = '';
+
+      return;
+    }
+
+    // Az új kategória nevének elküldése a backendnek
+    this.http.post<Category>(
+      this.apiUrl + '/categories',
+      JSON.stringify(this.newCategoryName),
+      {
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      }
+    ).subscribe({
+
+      // Mentés után megkapjuk az új kategóriát
+      next: (data) => {
+
+        // Hozzáadjuk a listához az adatbázisba mentett kategóriát
+        this.categories.push(data);
+
+        // A beviteli mező kiürítése
+        this.newCategoryName = '';
+
+        // Képernyő frissítése
+        this.cdr.markForCheck();
+      },
+
+      // Sikertelen mentés esetén hibaüzenet
+      error: () => {
+        alert('Nem sikerült hozzáadni a kategóriát.');
+      }
+
+    });
   }
 
 }

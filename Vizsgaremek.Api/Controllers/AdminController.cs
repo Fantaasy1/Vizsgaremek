@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using Vizsgaremek.Api.Data;
+using Vizsgaremek.Api.Models;
 
 namespace Vizsgaremek.Api.Controllers;
 
@@ -256,5 +257,66 @@ public class AdminController : ControllerBase
 
         // Sikeres törlés
         return NoContent();
+    }
+
+
+    // KATEGÓRIÁK KEZELÉSE
+
+    // Meglévő kategóriák lekérdezése
+    [HttpGet("categories")]
+    public async Task<IActionResult> GetCategories()
+    {
+        // Bejelentkezés ellenőrzése
+        if (User.Identity?.IsAuthenticated != true)
+        {
+            return Unauthorized();
+        }
+
+        // Admin jogosultság ellenőrzése
+        if (!User.IsInRole("admin"))
+        {
+            return StatusCode(403);
+        }
+
+        // Kategóriák lekérése az adatbázisból
+        var categories = await _context.Categories
+            .OrderBy(c => c.Id)
+            .ToListAsync();
+
+        // Kategóriák visszaküldése a frontendnek
+        return Ok(categories);
+    }
+
+    // Új kategória hozzáadása
+    [HttpPost("categories")]
+    public async Task<IActionResult> AddCategory(
+        [FromBody] string name)
+    {
+        // Bejelentkezés ellenőrzése
+        if (User.Identity?.IsAuthenticated != true)
+        {
+            return Unauthorized();
+        }
+
+        // Csak admin adhat hozzá új kategóriát
+        if (!User.IsInRole("admin"))
+        {
+            return StatusCode(403);
+        }
+
+        // Új kategória létrehozása
+        var category = new Category
+        {
+            Name = name
+        };
+
+        // Kategória hozzáadása az adatbázishoz
+        _context.Categories.Add(category);
+
+        // Változtatások mentése
+        await _context.SaveChangesAsync();
+
+        // Az új kategória visszaküldése
+        return Ok(category);
     }
 }
