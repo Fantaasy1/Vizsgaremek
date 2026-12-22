@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using Vizsgaremek.Api.Data;
@@ -9,6 +10,8 @@ namespace Vizsgaremek.Api.Controllers;
 // Az adminisztrációs felület vezérlője
 [ApiController]
 [Route("api/admin")]
+// Csak admin jogosultsággal érhető el
+[Authorize(Roles = "admin")]
 public class AdminController : ControllerBase
 {
     // Az adatbázis eléréséhez szükséges változó
@@ -20,23 +23,13 @@ public class AdminController : ControllerBase
         _context = context;
     }
 
+    // FELHASZNÁLÓK KEZELÉSE
+
     // Összes felhasználó lekérdezése
     // GET: api/admin/users
     [HttpGet("users")]
     public async Task<IActionResult> GetUsers()
     {
-        // Bejelentkezés ellenőrzése
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            return Unauthorized();
-        }
-
-        // Admin jogosultság ellenőrzése
-        if (!User.IsInRole("admin"))
-        {
-            return StatusCode(403);
-        }
-
         // Felhasználók lekérése az adatbázisból
         var users = await _context.Users
 
@@ -66,18 +59,6 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> ChangeRole(
         int id, [FromBody] string role)
     {
-        // Bejelentkezés ellenőrzése
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            return Unauthorized();
-        }
-
-        // Csak admin módosíthat szerepkört
-        if (!User.IsInRole("admin"))
-        {
-            return StatusCode(403);
-        }
-
         // A saját adminfiók módosításának megakadályozása
         if (!CanModifyUser(id))
         {
@@ -117,18 +98,6 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> ChangeSuspension(
         int id, [FromBody] bool isSuspended)
     {
-        // Bejelentkezés ellenőrzése
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            return Unauthorized();
-        }
-
-        // Csak admin módosíthatja az állapotot
-        if (!User.IsInRole("admin"))
-        {
-            return StatusCode(403);
-        }
-
         // Az admin saját magát nem függesztheti fel
         if (!CanModifyUser(id))
         {
@@ -164,7 +133,6 @@ public class AdminController : ControllerBase
             User.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? User.FindFirst("sub")?.Value;
 
-
         // Csak ismert azonosítóval és másik fióknál engedjük
         // a módosítást
         return int.TryParse(currentUserId, out int adminId)
@@ -172,22 +140,11 @@ public class AdminController : ControllerBase
     }
 
     //AUKCIÓK KEZELÉSE
+
     // Az összes nem törölt aukció lekérdezése
     [HttpGet("auctions")]
     public async Task<IActionResult> GetAuctions()
     {
-        // Bejelentkezés ellenőrzése
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            return Unauthorized();
-        }
-
-        // Admin jogosultság ellenőrzése
-        if (!User.IsInRole("admin"))
-        {
-            return StatusCode(403);
-        }
-
         // Aktuális időpont
         DateTime now = DateTime.UtcNow;
 
@@ -227,18 +184,6 @@ public class AdminController : ControllerBase
     [HttpDelete("auctions/{id:int}")]
     public async Task<IActionResult> DeleteAuction(int id)
     {
-        // Bejelentkezés ellenőrzése
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            return Unauthorized();
-        }
-
-        // Csak admin törölhet aukciót
-        if (!User.IsInRole("admin"))
-        {
-            return StatusCode(403);
-        }
-
         // A törölni kívánt aukció megkeresése
         var auction = await _context.Auctions
             .FirstOrDefaultAsync(a => a.Id == id);
@@ -259,25 +204,12 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
-
     // KATEGÓRIÁK KEZELÉSE
 
     // Meglévő kategóriák lekérdezése
     [HttpGet("categories")]
     public async Task<IActionResult> GetCategories()
     {
-        // Bejelentkezés ellenőrzése
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            return Unauthorized();
-        }
-
-        // Admin jogosultság ellenőrzése
-        if (!User.IsInRole("admin"))
-        {
-            return StatusCode(403);
-        }
-
         // Kategóriák lekérése az adatbázisból
         var categories = await _context.Categories
             .OrderBy(c => c.Id)
@@ -292,18 +224,6 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> AddCategory(
         [FromBody] string name)
     {
-        // Bejelentkezés ellenőrzése
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            return Unauthorized();
-        }
-
-        // Csak admin adhat hozzá új kategóriát
-        if (!User.IsInRole("admin"))
-        {
-            return StatusCode(403);
-        }
-
         // Új kategória létrehozása
         var category = new Category
         {
@@ -318,5 +238,44 @@ public class AdminController : ControllerBase
 
         // Az új kategória visszaküldése
         return Ok(category);
+    }
+
+    // STATISZTIKÁK
+
+    // Adminfelület statisztikáinak lekérése
+    [HttpGet("statistics")]
+    public async Task<IActionResult> GetStatistics()
+    {
+        // Aktuális időpont
+        DateTime now = DateTime.UtcNow;
+
+        // Összes felhasználó megszámolása
+        int totalUsers = await _context.Users.CountAsync();
+
+        // Azok az aukciók, amelyek már elkezdődtek és még nem jártak le
+        int activeAuctions = await _context.Auctions
+            .CountAsync(a => a.StartTime <= now && a.EndTime > now);
+
+        // Magyar időzóna meghatározása
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Budapest");
+
+        // Mai dátum meghatározása magyar idő szerint
+        DateTime today = TimeZoneInfo.ConvertTimeFromUtc(now, timeZone).Date;
+
+        // A mai és a holnapi nap kezdete UTC idő szerint
+        DateTime startOfDay = TimeZoneInfo.ConvertTimeToUtc(today, timeZone);
+        DateTime endOfDay = TimeZoneInfo.ConvertTimeToUtc(today.AddDays(1), timeZone);
+
+        // Mai napon leadott licitek megszámolása
+        int todayBids = await _context.Bids
+            .CountAsync(b => b.CreatedAt >= startOfDay && b.CreatedAt < endOfDay);
+
+        // Statisztikák visszaküldése a frontendnek
+        return Ok(new
+        {
+            TotalUsers = totalUsers,
+            ActiveAuctions = activeAuctions,
+            TodayBids = todayBids
+        });
     }
 }

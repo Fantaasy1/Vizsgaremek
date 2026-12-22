@@ -37,4 +37,7 @@ public class UserResponseDto
     public string Email { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
     public string Initials { get; set; } = string.Empty;
+
+    // Bejelentkezéskor kapott JWT token
+    public string? Token { get; set; }
 }

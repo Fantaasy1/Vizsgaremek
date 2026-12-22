@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, tap, switchMap } from 'rxjs';
 
 export interface RegisterRequest {
   fullName: string;
@@ -18,8 +18,14 @@ export interface UserResponse {
   id: number;
   fullName: string;
   email: string;
-  role: 'buyer' | 'producer';
+
+  // Az admin szerepkör hozzáadva
+  role: 'buyer' | 'producer' | 'admin';
+
   initials: string;
+
+  // A backendtől kapott JWT token
+  token: string | null;
 }
 
 @Injectable({
@@ -34,7 +40,13 @@ export class AuthService {
 
   register(data: RegisterRequest): Observable<UserResponse> {
     return this.http.post<UserResponse>(`${this.apiUrl}/register`, data).pipe(
-      tap(user => this.setSession(user))
+
+      // Sikeres regisztráció után bejelentkeztetjük a felhasználót így ő is megkapja a JWT tokent
+      switchMap(() => this.login({
+        email: data.email,
+        password: data.password
+      }))
+
     );
   }
 
@@ -47,6 +59,16 @@ export class AuthService {
   logout(): void {
     localStorage.removeItem(this.storageKey);
     this.currentUser.set(null);
+  }
+
+  // A bejelentkezett felhasználó tokenjének lekérése
+  getToken(): string | null {
+    return this.currentUser()?.token ?? null;
+  }
+
+  // Megnézzük, hogy a felhasználó admin-e
+  isAdmin(): boolean {
+    return this.currentUser()?.role === 'admin';
   }
 
   private setSession(user: UserResponse): void {

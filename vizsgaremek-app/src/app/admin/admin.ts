@@ -34,6 +34,13 @@ interface Category {
   description: string | null;
 }
 
+// Statisztikai adatok meghatározása
+interface Statistics {
+  totalUsers: number;
+  activeAuctions: number;
+  todayBids: number;
+}
+
 // Az admin komponens beállításai
 @Component({
   selector: 'app-admin',
@@ -52,11 +59,6 @@ export class Admin implements OnInit {
   // Backend elérési útvonala
   private apiUrl = 'http://localhost:5063/api/admin';
 
-  // Ideiglenes tesztelési mód
-  // true = tesztadatok
-  // false = backendből érkező adatok
-  private testMode = true;
-
   // Aktuálisan kiválasztott menüpont
   activeTab: string = 'users';
 
@@ -71,6 +73,13 @@ export class Admin implements OnInit {
 
   // Az új kategória neve
   newCategoryName: string = '';
+
+  // Statisztikák kezdeti értékei
+  statistics: Statistics = {
+    totalUsers: 0,
+    activeAuctions: 0,
+    todayBids: 0
+  };
 
   // A megtekintésre kiválasztott aukció azonosítója
   selectedId: number | null = null;
@@ -89,6 +98,7 @@ export class Admin implements OnInit {
     this.loadUsers();
     this.loadAuctions();
     this.loadCategories();
+    this.loadStatistics();
   }
 
   // Menüpontok közötti váltás
@@ -103,36 +113,6 @@ export class Admin implements OnInit {
 
   // Felhasználók betöltése
   loadUsers(): void {
-
-    // Ideiglenes tesztadatok
-    if (this.testMode) {
-
-      this.users = [
-        {
-          id: 1,
-          fullName: 'Kovács Béla',
-          email: 'bela@example.com',
-          role: 'producer',
-          isSuspended: false
-        },
-        {
-          id: 2,
-          fullName: 'Admin Elek',
-          email: 'admin@example.com',
-          role: 'admin',
-          isSuspended: false
-        },
-        {
-          id: 3,
-          fullName: 'Kiss Péter',
-          email: 'peter@example.com',
-          role: 'buyer',
-          isSuspended: true
-        }
-      ];
-
-      return;
-    }
 
     // Felhasználók lekérése a backendből
     this.http.get<User[]>(this.apiUrl + '/users').subscribe({
@@ -154,12 +134,6 @@ export class Admin implements OnInit {
 
   // Szerepkör módosítása
   changeRole(user: User, newRole: string): void {
-
-    // Módosítás tesztelési módban
-    if (this.testMode) {
-      user.role = newRole;
-      return;
-    }
 
     // Új szerepkör elküldése a backendnek
     this.http.put(
@@ -194,12 +168,6 @@ export class Admin implements OnInit {
     // Az állapot ellenkezőjének meghatározása
     const newStatus = !user.isSuspended;
 
-    // Tesztelési mód
-    if (this.testMode) {
-      user.isSuspended = newStatus;
-      return;
-    }
-
     // Állapot elküldése a backendnek
     this.http.put(
       this.apiUrl + '/users/' + user.id + '/suspension',
@@ -226,49 +194,6 @@ export class Admin implements OnInit {
 
   //AUKCIÓK KEZELÉSE
   loadAuctions(): void {
-
-    // Ideiglenes tesztadatok
-    if (this.testMode) {
-
-      // Aktuális idő milliszekundumban
-      const now = Date.now();
-
-      // Egy óra milliszekundumban
-      const hour = 3600000;
-
-      this.auctions = [
-        {
-          id: 1,
-          title: 'Hársméz',
-          producerName: 'Minta Méhészet',
-          status: 'Aktív',
-          description: '12 üveg, egyenként 1 kg hársméz.',
-          category: 'Méz',
-          imageUrl: 'Images/HarsfaMez.jpeg',
-          startingPrice: 10000,
-          currentPrice: 10500,
-          bidCount: 2,
-          startTime: new Date(now - hour).toISOString(),
-          endTime: new Date(now + 12 * hour).toISOString()
-        },
-        {
-          id: 2,
-          title: 'Gomolyaválogatás',
-          producerName: 'Minta Sajtműhely',
-          status: 'Lezárt',
-          description: 'Háromféle gomolya egy csomagban.',
-          category: 'Tejtermékek',
-          imageUrl: '',
-          startingPrice: 8000,
-          currentPrice: 9000,
-          bidCount: 4,
-          startTime: new Date(now - 24 * hour).toISOString(),
-          endTime: new Date(now - hour).toISOString()
-        }
-      ];
-
-      return;
-    }
 
     // Betöltés megkezdése
     this.loadingAuctions = true;
@@ -315,7 +240,7 @@ export class Admin implements OnInit {
   formatDate(value: string): string {
 
     // Az adatbázisból UTC időpont érkezik
-    const utc = /Z$|[+-]\\d\\d:\\d\\d$/i.test(value)
+    const utc = /Z$|[+-]\d\d:\d\d$/i.test(value)
       ? value : value + 'Z';
 
     return new Date(utc).toLocaleString('hu-HU');
@@ -341,12 +266,6 @@ export class Admin implements OnInit {
 
     this.auctionError = '';
 
-    // Tesztmódban csak a listából törlünk
-    if (this.testMode) {
-      this.removeFromList(auction.id);
-      return;
-    }
-
     // A törlés alatt álló aukció eltárolása
     this.deletingId = auction.id;
 
@@ -358,6 +277,9 @@ export class Admin implements OnInit {
       // Sikeres törlés esetén frissítjük a listát
       next: () => {
         this.removeFromList(auction.id);
+
+        // Törlés után frissítjük a statisztikákat
+        this.loadStatistics();
       },
 
       // Sikertelen törlés esetén hibaüzenet
@@ -394,35 +316,6 @@ export class Admin implements OnInit {
   // Kategóriák betöltése
   loadCategories(): void {
 
-    // Ideiglenes tesztadatok
-    if (this.testMode) {
-
-      this.categories = [
-        {
-          id: 1,
-          name: 'Húskészítmények',
-          description: null
-        },
-        {
-          id: 2,
-          name: 'Tejtermékek',
-          description: null
-        },
-        {
-          id: 3,
-          name: 'Méz',
-          description: null
-        },
-        {
-          id: 4,
-          name: 'Pálinka',
-          description: null
-        }
-      ];
-
-      return;
-    }
-
     // Kategóriák lekérése a backendből
     this.http.get<Category[]>(
       this.apiUrl + '/categories'
@@ -444,22 +337,6 @@ export class Admin implements OnInit {
 
   // Új kategória hozzáadása
   addCategory(): void {
-
-    // Kategória hozzáadása tesztelési módban
-    if (this.testMode) {
-
-      // Új kategória hozzáadása a lista végéhez
-      this.categories.push({
-        id: this.categories.length + 1,
-        name: this.newCategoryName,
-        description: null
-      });
-
-      // A beviteli mező kiürítése
-      this.newCategoryName = '';
-
-      return;
-    }
 
     // Az új kategória nevének elküldése a backendnek
     this.http.post<Category>(
@@ -488,6 +365,32 @@ export class Admin implements OnInit {
       // Sikertelen mentés esetén hibaüzenet
       error: () => {
         alert('Nem sikerült hozzáadni a kategóriát.');
+      }
+
+    });
+  }
+
+  // ---------------- STATISZTIKÁK ----------------
+
+  // Statisztikák betöltése
+  loadStatistics(): void {
+
+    // Statisztikák lekérése a backendből
+    this.http.get<Statistics>(
+      this.apiUrl + '/statistics'
+    ).subscribe({
+
+      // A kapott adatok eltárolása
+      next: (data) => {
+        this.statistics = data;
+
+        // Képernyő frissítése
+        this.cdr.markForCheck();
+      },
+
+      // Sikertelen lekérés esetén hibaüzenet
+      error: () => {
+        alert('Nem sikerült betölteni a statisztikákat.');
       }
 
     });

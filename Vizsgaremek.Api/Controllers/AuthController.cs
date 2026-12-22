@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Vizsgaremek.Api.Data;
 using Vizsgaremek.Api.Models;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 
 namespace Vizsgaremek.Api.Controllers;
 
@@ -11,9 +14,13 @@ public class AuthController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    public AuthController(AppDbContext context)
+    // Beállítások elérése a JWT kulcshoz
+    private readonly IConfiguration _configuration;
+
+    public AuthController(AppDbContext context, IConfiguration configuration)
     {
         _context = context;
+        _configuration = configuration;
     }
 
     // POST: api/auth/register
@@ -57,7 +64,60 @@ public class AuthController : ControllerBase
             return Unauthorized(new { message = "Hibás e-mail cím vagy jelszó." });
         }
 
-        return Ok(MapToResponse(user));
+        // Felfüggesztett felhasználó nem jelentkezhet be
+        if (user.IsSuspended)
+        {
+            return StatusCode(403, new { message = "A fiókod fel van függesztve." });
+        }
+
+        // Felhasználó adatainak összeállítása
+        var response = MapToResponse(user);
+
+        // JWT token létrehozása
+        response.Token = GenerateToken(user);
+
+        // Felhasználó adatainak és tokenjének visszaküldése
+        return Ok(response);
+    }
+
+    // JWT token létrehozása
+    private string GenerateToken(User user)
+    {
+        // A tokenben tárolt felhasználói adatok
+        var claims = new[]
+        {
+            // Felhasználó azonosítója
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+
+            // Felhasználó szerepköre
+            new Claim(ClaimTypes.Role, user.Role)
+        };
+
+        // A korábban létrehozott titkos kulcs beolvasása
+        var key = new SymmetricSecurityKey(
+            Convert.FromBase64String(_configuration["Jwt:Key"]!)
+        );
+
+        // A token aláírásához használt kulcs és algoritmus
+        var credentials = new SigningCredentials(
+            key,
+            SecurityAlgorithms.HmacSha256
+        );
+
+        // Token összeállítása
+        var token = new JwtSecurityToken(
+            issuer: "Vizsgaremek.Api",
+            audience: "Vizsgaremek.App",
+            claims: claims,
+
+            // A token 2 óráig érvényes
+            expires: DateTime.UtcNow.AddHours(2),
+
+            signingCredentials: credentials
+        );
+
+        // Token átalakítása szöveggé
+        return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
     // Biztonságos válasz összeállítása (jelszó nélkül, monogrammal)

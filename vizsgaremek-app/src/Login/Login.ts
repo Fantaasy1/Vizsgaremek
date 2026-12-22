@@ -96,15 +96,29 @@ export class LoginComponent {
     this.loading.set(true);
 
     this.authService.login(payload).subscribe({
-      next: (_response: unknown) => {
+      next: (response) => {
         this.loading.set(false);
-        this.router.navigate(['/auctions']);
+
+        // Admin felhasználó átirányítása az adminfelületre
+        if (response.role === 'admin') {
+          this.router.navigate(['/admin']);
+        }
+        else {
+          // A többi felhasználó az aukciókhoz kerül
+          this.router.navigate(['/auctions']);
+        }
       },
       error: (err: unknown) => {
         this.loading.set(false);
         const httpError = err as HttpErrorResponse;
+
         if (httpError.status === 401) {
           this.errorMessage.set('Hibás e-mail cím vagy jelszó.');
+        } else if (httpError.status === 403) {
+
+          // Felfüggesztett felhasználó üzenete
+          this.errorMessage.set('A fiókod fel van függesztve.');
+
         } else if (httpError.status === 400) {
           this.errorMessage.set('Érvénytelen bejelentkezési adatok.');
         } else {
